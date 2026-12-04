@@ -68,7 +68,7 @@ func (h *Handler) Handle(ctx context.Context, req admission.Request) admission.R
 	// request to the resource. This handles situations such as when the
 	// ReplicaSetController creates a new pod.
 	if err := r.SetNamespace(req.Namespace); err != nil {
-		h.admissionError(err)
+		return h.admissionError(err)
 	}
 	before, err := r.MarshalJSON()
 	if err != nil {
