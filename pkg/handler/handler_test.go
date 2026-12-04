@@ -112,6 +112,33 @@ func Test_Handle_NoMutationOfDigesterNamespaceRequests(t *testing.T) {
 	assertNoPatches(t, resp)
 }
 
+func Test_Handle_DisallowedOnSetNamespaceError(t *testing.T) {
+	req := admission.Request{
+		AdmissionRequest: admissionv1.AdmissionRequest{
+			Namespace: "test",
+			Operation: admissionv1.Create,
+			Object: runtime.RawExtension{
+				// metadata is not a mapping node, so setting the namespace fails
+				Raw: []byte(`{"metadata": "not-a-map"}`),
+			},
+		},
+	}
+	resolveImageTagsCalled := false
+	resolveImageTags = func(_ context.Context, _ logr.Logger, _ *rest.Config, _ *yaml.RNode, _ []string) error {
+		resolveImageTagsCalled = true
+		return nil
+	}
+	h := &Handler{Log: nullLog} // suppress output of expected error
+
+	resp := h.Handle(ctx, req)
+
+	assertAdmissionError(t, resp)
+	assertNoPatches(t, resp)
+	if resolveImageTagsCalled {
+		t.Errorf("wanted image tag resolution to be skipped after namespace error")
+	}
+}
+
 func Test_Handle_NotPatchedWhenNoChange(t *testing.T) {
 	req := admission.Request{
 		AdmissionRequest: admissionv1.AdmissionRequest{
